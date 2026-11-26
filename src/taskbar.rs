@@ -10,7 +10,8 @@
 
 use std::sync::Mutex;
 
-use windows::Win32::Foundation::{BOOL, HWND, PCWSTR};
+use windows::core::PCWSTR;
+use windows::Win32::Foundation::{BOOL, HWND};
 use windows::Win32::System::Console::{
     AttachConsole, SetConsoleCtrlHandler, ATTACH_PARENT_PROCESS, CTRL_BREAK_EVENT, CTRL_C_EVENT,
 };

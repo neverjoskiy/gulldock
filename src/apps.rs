@@ -3,7 +3,8 @@
 use std::path::{Path, PathBuf};
 
 use walkdir::WalkDir;
-use windows::Win32::Foundation::{BOOL, HWND, LPARAM, PCWSTR};
+use windows::Win32::Foundation::{BOOL, HWND, LPARAM};
+use windows::core::PCWSTR;
 use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
