@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-label="GullDock banner">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#181825"/>
+      <stop offset="100%" stop-color="#1e1e2e"/>
+    </linearGradient>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#cba6f7"/>
+      <stop offset="100%" stop-color="#f5c2e7"/>
+    </linearGradient>
+    <linearGradient id="gull" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#f5c2e7"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0%" stop-color="#cba6f7" stop-opacity="0.30"/>
+      <stop offset="100%" stop-color="#cba6f7" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- background card -->
+  <rect x="1" y="1" width="1198" height="298" rx="28" fill="url(#bg)"/>
+  <ellipse cx="640" cy="60" rx="520" ry="150" fill="url(#glow)"/>
+  <rect x="1" y="1" width="1198" height="298" rx="28" fill="none" stroke="#45475a" stroke-width="2"/>
+
+  <!-- distant gulls -->
+  <g fill="none" stroke="#cba6f7" stroke-linecap="round" opacity="0.18">
+    <path d="M 1046 74 q 20 -18 40 0 q 20 -18 40 0" stroke-width="6"/>
+    <path d="M 1116 116 q 14 -12 28 0 q 14 -12 28 0" stroke-width="5"/>
+    <path d="M 986 122 q 10 -9 20 0 q 10 -9 20 0" stroke-width="4"/>
+  </g>
+
+  <!-- app tile -->
+  <rect x="70" y="80" width="140" height="140" rx="34" fill="url(#tile)" stroke="#45475a"/>
+  <g transform="translate(56 105) scale(0.42)" fill="url(#gull)">
+    <path d="M186 106 C160 86 118 66 52 44 C60 60 84 84 118 102 C142 114 168 120 186 122 Z"/>
+    <path d="M214 106 C240 86 282 66 348 44 C340 60 316 84 282 102 C258 114 232 120 214 122 Z"/>
+    <path d="M193 100 C205 94 212 100 210 112 C207 132 202 148 200 152 C198 148 193 132 190 112 C188 100 191 98 193 100 Z"/>
+    <path d="M196 99 L200 88 L204 99 Z"/>
+  </g>
+
+  <!-- title -->
+  <text x="268" y="150" font-family="'Segoe UI', system-ui, sans-serif" font-size="76" font-weight="700" letter-spacing="1" fill="#cdd6f4">Gull<tspan fill="#cba6f7">Dock</tspan></text>
+  <text x="272" y="196" font-family="'Segoe UI', system-ui, sans-serif" font-size="26" fill="#a6adc8">Featherweight dock &amp; app launcher for Windows 11</text>
+
+  <!-- repo link pill -->
+  <rect x="272" y="222" width="352" height="44" rx="22" fill="#313244" stroke="#45475a"/>
+  <text x="448" y="250" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="19" fill="#cba6f7">github.com/neverjoskiy/gulldock</text>
+</svg>

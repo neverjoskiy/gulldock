@@ -1,10 +1,8 @@
 <div align="center">
 
-# 🕊️ GullDock
+<img src="assets/banner.svg" alt="GullDock — featherweight floating dock &amp; app launcher for Windows 11" width="100%"/>
 
-**A featherweight floating dock & app launcher for Windows 11 — pure Rust, zero bloat.**
-
-Replaces the native taskbar while it runs. Restores it the moment you quit — even after a crash.
+<br/>
 
 [![Build & Release](https://github.com/neverjoskiy/gulldock/actions/workflows/build.yml/badge.svg)](https://github.com/neverjoskiy/gulldock/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/neverjoskiy/gulldock?logo=github)](https://github.com/neverjoskiy/gulldock/releases/latest)
@@ -13,6 +11,8 @@ Replaces the native taskbar while it runs. Restores it the moment you quit — e
 [![Made with Rust](https://img.shields.io/badge/made%20with-Rust-DEA584?logo=rust&logoColor=white)](https://www.rust-lang.org)
 [![Theme](https://img.shields.io/badge/theme-Catppuccin%20Mocha-cba6f7)](https://github.com/catppuccin/catppuccin)
 [![License: MIT](https://img.shields.io/github/license/neverjoskiy/gulldock)](LICENSE)
+
+*Replaces the native taskbar while it runs. Restores it the moment you quit — even after a crash.*
 
 *Built with [Slint](https://slint.dev) · WinAPI via [`windows-rs`](https://github.com/microsoft/windows-rs) · No WebView, no Electron, no runtime dependencies.*
 
