@@ -1,15 +1,21 @@
-name: Build
+name: Build & Release
 
 on:
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: gulldock-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
+    name: Build (windows-latest)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,11 +24,62 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
-      - name: Build release
+      - name: Build release binary
         run: cargo build --release
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
         with:
           name: gulldock
           path: target/release/gulldock.exe
           if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download built binary
+        uses: actions/download-artifact@v4
+        with:
+          name: gulldock
+          path: dist
+
+      - name: Resolve release tag
+        id: meta
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          else
+            # A push to main always (re)publishes the release for the Cargo.toml version.
+            TAG="v$(grep -m1 '^version' Cargo.toml | sed 's/version = "\(.*\)"/\1/')"
+          fi
+          echo "Publishing as $TAG"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Package release assets
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          cd dist
+          ZIP="gulldock-${TAG}-x86_64-windows.zip"
+          zip -9 "$ZIP" gulldock.exe
+          sha256sum gulldock.exe "$ZIP" > SHA256SUMS.txt
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          # Pushes to main re-publish the same version tag as a rolling release.
+          gh release view "$TAG" >/dev/null 2>&1 && gh release delete "$TAG" --cleanup-tag --yes
+          gh release create "$TAG" \
+            --title "GullDock $TAG" \
+            --generate-notes \
+            dist/gulldock.exe \
+            "dist/gulldock-${TAG}-x86_64-windows.zip" \
+            dist/SHA256SUMS.txt
