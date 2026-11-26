@@ -37,8 +37,6 @@ component DockButton inherits Rectangle {
     callback clicked;
     width: 44px;
 
-    scale: area.has-hover ? 1.08 : 1;
-    animate scale { duration: 120ms; easing: ease-out; }
     background: highlighted ? Palette.mauve : area.has-hover ? Palette.surface1 : Palette.surface;
     animate background { duration: 120ms; }
     border-radius: 10px;
@@ -234,24 +232,20 @@ export component LauncherWindow inherits Window {
     }
 
     FocusScope {
-        // Only react to key presses; let key releases bubble to the default handling.
-        key-event(event) => {
-            if (event.event-type == KeyEventType.release) {
-                return reject;
-            }
+        key-pressed(event) => {
             if (event.text == Key.DownArrow) {
                 root.move-selection(1);
-                return accept;
+                return EventResult.accept;
             }
             if (event.text == Key.UpArrow) {
                 root.move-selection(-1);
-                return accept;
+                return EventResult.accept;
             }
             if (event.text == Key.Escape) {
                 root.dismiss();
-                return accept;
+                return EventResult.accept;
             }
-            return reject;
+            return EventResult.reject;
         }
 
         Rectangle {
