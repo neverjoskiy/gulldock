@@ -1,0 +1,332 @@
+// GullDock - Catppuccin Mocha floating dock and launcher.
+
+import { LineEdit } from "std-widgets.slint";
+
+export global Palette {
+    out property <color> base: #1e1e2e;
+    out property <color> mantle: #181825;
+    out property <color> surface: #313244;
+    out property <color> surface1: #45475a;
+    out property <color> border: #45475a;
+    out property <color> text: #cdd6f4;
+    out property <color> subtext: #a6adc8;
+    out property <color> mauve: #cba6f7;
+    out property <color> blue: #89b4fa;
+    out property <color> red: #f38ba8;
+    out property <color> green: #a6e3a1;
+    out property <string> ui-font: "Segoe UI Variable Text";
+}
+
+export struct DockItem {
+    id: int,
+    title: string,
+    label: string,
+    running: bool,
+    active: bool,
+}
+
+export struct LauncherItem {
+    id: int,
+    title: string,
+    path: string,
+}
+
+component DockButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> highlighted: false;
+    callback clicked;
+    width: 44px;
+
+    scale: area.has-hover ? 1.08 : 1;
+    animate scale { duration: 120ms; easing: ease-out; }
+    background: highlighted ? Palette.mauve : area.has-hover ? Palette.surface1 : Palette.surface;
+    animate background { duration: 120ms; }
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: highlighted ? Palette.mauve.with-alpha(0.5) : Palette.border;
+
+    Text {
+        text: root.label;
+        color: root.highlighted ? Palette.mantle : Palette.text;
+        font-size: 12px;
+        font-weight: 600;
+        font-family: Palette.ui-font;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component DockWindow inherits Window {
+    in property <[DockItem]> items;
+    in property <string> clock;
+    in property <string> date;
+    in property <int> cpu;
+    in property <int> ram;
+    callback launcher-clicked();
+    callback item-clicked(int);
+
+    title: "GullDock";
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    default-font-family: Palette.ui-font;
+    width: 860px;
+    height: 64px;
+
+    Rectangle {
+        background: Palette.base.with-alpha(0.9);
+        border-radius: 16px;
+        border-width: 1px;
+        border-color: Palette.border;
+
+        HorizontalLayout {
+            padding: 8px;
+            spacing: 6px;
+
+            DockButton {
+                label: "G";
+                clicked => { root.launcher-clicked(); }
+                Text {
+                    text: "Gull";
+                    color: Palette.mauve;
+                    font-size: 12px;
+                    font-weight: 700;
+                    x: 30px;
+                }
+            }
+
+            Rectangle { width: 1px; background: Palette.border; }
+
+            for item in root.items: Rectangle {
+                width: item.running ? 150px : 44px;
+
+                DockButton {
+                    width: parent.width;
+                    label: item.label;
+                    highlighted: item.active;
+                    clicked => { root.item-clicked(item.id); }
+                }
+
+                if item.running: Rectangle {
+                    x: (parent.width - self.width) / 2;
+                    y: parent.height - 4px;
+                    width: 14px;
+                    height: 3px;
+                    border-radius: 1.5px;
+                    background: item.active ? Palette.mauve : Palette.subtext.with-alpha(0.6);
+                }
+            }
+
+            Rectangle { horizontal-stretch: 1; }
+
+            Rectangle {
+                width: 1px;
+                background: Palette.border;
+            }
+
+            Rectangle {
+                width: 84px;
+                background: Palette.mantle;
+                border-radius: 10px;
+                border-width: 1px;
+                border-color: Palette.border;
+                VerticalLayout {
+                    padding: 4px;
+                    spacing: 0;
+                    Text {
+                        text: root.clock;
+                        color: Palette.text;
+                        font-size: 13px;
+                        font-weight: 700;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        text: root.date;
+                        color: Palette.subtext;
+                        font-size: 9px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+
+            Rectangle {
+                width: 64px;
+                background: Palette.mantle;
+                border-radius: 10px;
+                border-width: 1px;
+                border-color: Palette.border;
+                VerticalLayout {
+                    padding: 4px;
+                    spacing: 0;
+                    Text {
+                        text: "CPU " + root.cpu + "%";
+                        color: Palette.blue;
+                        font-size: 10px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        text: "RAM " + root.ram + "%";
+                        color: Palette.mauve;
+                        font-size: 10px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+    }
+}
+
+component PowerButton inherits Rectangle {
+    in property <string> text;
+    in property <color> tint;
+    callback clicked;
+    height: 30px;
+    horizontal-stretch: 1;
+
+    background: area.has-hover ? Palette.surface1 : Palette.surface;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Palette.border;
+
+    Text {
+        text: root.text;
+        color: area.has-hover ? root.tint : Palette.text;
+        font-size: 12px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component LauncherWindow inherits Window {
+    in property <[LauncherItem]> items;
+    in-out property <string> query;
+    in-out property <int> selected: 0;
+    callback query-changed(string);
+    callback move-selection(int);
+    callback launch(int);
+    callback dismiss();
+    callback power(int);
+
+    title: "GullDock Launcher";
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    default-font-family: Palette.ui-font;
+    width: 640px;
+    height: 440px;
+
+    public function focus-search() {
+        search.focus();
+    }
+
+    FocusScope {
+        // Only react to key presses; let key releases bubble to the default handling.
+        key-event(event) => {
+            if (event.event-type == KeyEventType.release) {
+                return reject;
+            }
+            if (event.text == Key.DownArrow) {
+                root.move-selection(1);
+                return accept;
+            }
+            if (event.text == Key.UpArrow) {
+                root.move-selection(-1);
+                return accept;
+            }
+            if (event.text == Key.Escape) {
+                root.dismiss();
+                return accept;
+            }
+            return reject;
+        }
+
+        Rectangle {
+            background: Palette.base.with-alpha(0.96);
+            border-radius: 16px;
+            border-width: 1px;
+            border-color: Palette.border;
+
+            VerticalLayout {
+                padding: 12px;
+                spacing: 8px;
+
+                search := LineEdit {
+                    text <=> root.query;
+                    placeholder-text: "Search apps";
+                    font-size: 15px;
+                    edited => { root.query-changed(self.text); }
+                    accepted => { root.launch(root.selected); }
+                }
+
+                for item[index] in root.items: Rectangle {
+                    height: 42px;
+                    background: index == root.selected ? Palette.surface : transparent;
+                    border-radius: 8px;
+                    border-width: index == root.selected ? 1px : 0px;
+                    border-color: Palette.mauve.with-alpha(0.6);
+
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        spacing: 12px;
+                        Text {
+                            text: item.title;
+                            color: Palette.text;
+                            font-size: 14px;
+                            vertical-alignment: center;
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                        Text {
+                            text: item.path;
+                            color: Palette.subtext;
+                            font-size: 10px;
+                            vertical-alignment: center;
+                            overflow: elide;
+                            width: 220px;
+                            horizontal-alignment: right;
+                        }
+                    }
+
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.launch(item.id); }
+                    }
+                }
+
+                Rectangle {
+                    height: 16px;
+                    Text {
+                        text: "Up / Down move   Enter open   Esc close";
+                        color: Palette.subtext;
+                        font-size: 10px;
+                        horizontal-alignment: right;
+                        vertical-alignment: center;
+                    }
+                }
+
+                HorizontalLayout {
+                    height: 30px;
+                    spacing: 8px;
+                    PowerButton { text: "Sleep"; tint: Palette.blue; clicked => { root.power(0); } }
+                    PowerButton { text: "Restart"; tint: Palette.mauve; clicked => { root.power(1); } }
+                    PowerButton { text: "Shutdown"; tint: Palette.red; clicked => { root.power(2); } }
+                    PowerButton { text: "Quit GullDock"; tint: Palette.text; clicked => { root.power(3); } }
+                }
+            }
+        }
+    }
+}

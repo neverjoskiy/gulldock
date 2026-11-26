@@ -1,0 +1,32 @@
+[package]
+name = "gulldock"
+version = "0.1.0"
+edition = "2021"
+description = "Sleek, minimalist floating dockbar and launcher for Windows 11"
+license = "MIT"
+
+[dependencies]
+slint = "1.9"
+sysinfo = "0.33"
+walkdir = "2"
+windows = { version = "0.58", features = [
+    "Win32_Foundation",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_System_LibraryLoader",
+    "Win32_Graphics_Dwm",
+    "Win32_System_SystemInformation",
+    "Win32_System_Console",
+] }
+
+[build-dependencies]
+slint-build = "1.9"
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true
+codegen-units = 1
+# NOTE: never set `panic = "abort"` - unwinding is required so `TaskbarGuard::drop` runs.
+panic = "unwind"
