@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use walkdir::WalkDir;
-use windows::Win32::Foundation::{BOOL, HWND, LPARAM};
+use windows::Win32::Foundation::{BOOL, HWND, LPARAM, PCWSTR};
 use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -89,7 +89,14 @@ pub fn launch(target: &str) {
     let target = Wide::new(target);
     let verb = Wide::new("open");
     unsafe {
-        let _ = ShellExecuteW(None, verb.pcwstr(), target.pcwstr(), None, None, SW_SHOWNORMAL);
+        let _ = ShellExecuteW(
+            HWND(std::ptr::null_mut()),
+            verb.pcwstr(),
+            target.pcwstr(),
+            PCWSTR::null(),
+            PCWSTR::null(),
+            SW_SHOWNORMAL,
+        );
     }
 }
 
@@ -139,8 +146,9 @@ unsafe extern "system" fn collect_window(hwnd: HWND, lparam: LPARAM) -> BOOL {
         return BOOL::from(true);
     }
 
-    // Skip owned (dialog / popup) windows.
-    if !GetWindow(hwnd, GW_OWNER).0.is_null() {
+    // Skip owned (dialog / popup) windows. GetWindow returns Err when there is
+    // no window of the requested relation (NULL handle).
+    if GetWindow(hwnd, GW_OWNER).is_ok() {
         return BOOL::from(true);
     }
 

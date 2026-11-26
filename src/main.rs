@@ -14,9 +14,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc};
 use std::time::Duration;
 
-use slint::{ComponentHandle, Model, PhysicalPosition, SharedString, Timer, TimerMode};
+use slint::{ComponentHandle, PhysicalPosition, SharedString, Timer, TimerMode};
 use sysinfo::System;
-use windows::Win32::System::SystemInformation::{GetLocalTime, SYSTEMTIME};
+use windows::Win32::System::SystemInformation::GetLocalTime;
 use windows::Win32::UI::WindowsAndMessaging::{
     GetForegroundWindow, GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN,
 };
@@ -94,10 +94,7 @@ fn shorten(title: &str, max: usize) -> String {
 }
 
 fn local_time() -> (String, String) {
-    let mut now = SYSTEMTIME::default();
-    unsafe {
-        let _ = GetLocalTime(&mut now);
-    }
+    let now = unsafe { GetLocalTime() };
     let clock = format!("{:02}:{:02}", now.wHour, now.wMinute);
     let weekday = WEEKDAYS[(now.wDayOfWeek % 7) as usize];
     let month = MONTHS[(now.wMonth.saturating_sub(1) % 12) as usize];
@@ -183,7 +180,6 @@ fn show_launcher(launcher: &LauncherWindow) {
         LAUNCHER_HEIGHT,
         DOCK_BOTTOM_MARGIN + DOCK_HEIGHT + LAUNCHER_GAP,
     );
-    launcher.focus_search();
     LAUNCHER_VISIBLE.store(true, Ordering::SeqCst);
 }
 
@@ -208,6 +204,8 @@ fn main() {
 
     let dock = DockWindow::new().expect("failed to create the dock window");
     let launcher = LauncherWindow::new().expect("failed to create the launcher window");
+    let launcher_weak = launcher.as_weak();
+    let dock_weak = dock.as_weak();
 
     // The Start Menu scan runs off the UI thread so the dock shows immediately.
     let (app_tx, app_rx) = mpsc::channel::<Vec<AppInfo>>();
@@ -230,31 +228,53 @@ fn main() {
     launcher.set_items(launcher_items.clone().into());
 
     // --------------------------------------------------------------- launcher
-    launcher.on_query_changed(Box::new(move |query| {
-        launcher_state.borrow_mut().search(query.as_str());
-        launcher_items.set_vec(to_launcher_items(&launcher_state.borrow().results));
-        launcher.set_selected(0);
-    }));
-
-    launcher.on_move_selection(Box::new(move |delta| {
-        let count = launcher_state.borrow().results.len();
-        if count > 0 {
-            let selected = launcher.get_selected();
-            launcher.set_selected((selected + delta).rem_euclid(count as i32));
-        }
-    }));
-
-    launcher.on_launch(Box::new(move |id| {
-        let app = launcher_state.borrow().results.get(id as usize).cloned();
-        if let Some(app) = app {
-            apps::launch(&app.path.to_string_lossy());
-            hide_launcher(&launcher);
-        }
-    }));
-
-    launcher.on_dismiss(Box::new(move || hide_launcher(&launcher)));
-
-    launcher.on_power(Box::new(|action| match action {
+    {
+        let state = launcher_state.clone();
+        let items = launcher_items.clone();
+        let weak = launcher_weak.clone();
+        launcher.on_query_changed(Box::new(move |query: SharedString| {
+            state.borrow_mut().search(query.as_str());
+            items.set_vec(to_launcher_items(&state.borrow().results));
+            if let Some(ui) = weak.upgrade() {
+                ui.set_selected(0);
+            }
+        }));
+    }
+    {
+        let state = launcher_state.clone();
+        let weak = launcher_weak.clone();
+        launcher.on_move_selection(Box::new(move |delta: i32| {
+            let count = state.borrow().results.len();
+            if count > 0 {
+                if let Some(ui) = weak.upgrade() {
+                    let selected = ui.get_selected();
+                    ui.set_selected((selected + delta).rem_euclid(count as i32));
+                }
+            }
+        }));
+    }
+    {
+        let state = launcher_state.clone();
+        let weak = launcher_weak.clone();
+        launcher.on_launch(Box::new(move |id: i32| {
+            let app = state.borrow().results.get(id as usize).cloned();
+            if let Some(app) = app {
+                apps::launch(&app.path.to_string_lossy());
+                if let Some(ui) = weak.upgrade() {
+                    hide_launcher(&ui);
+                }
+            }
+        }));
+    }
+    {
+        let weak = launcher_weak.clone();
+        launcher.on_dismiss(Box::new(move || {
+            if let Some(ui) = weak.upgrade() {
+                hide_launcher(&ui);
+            }
+        }));
+    }
+    launcher.on_power(Box::new(|action: i32| match action {
         0 => run_power_command("rundll32.exe", &["powrprof.dll,SetSuspendState", "0,1,0"]),
         1 => run_power_command("shutdown.exe", &["/r", "/t", "0"]),
         2 => run_power_command("shutdown.exe", &["/s", "/t", "0"]),
@@ -264,30 +284,37 @@ fn main() {
 
     // ------------------------------------------------------------------- dock
     {
-        let weak = launcher.as_weak();
+        let weak = launcher_weak.clone();
         dock.on_launcher_clicked(Box::new(move || {
             if let Some(ui) = weak.upgrade() {
                 show_launcher(&ui);
             }
         }));
     }
-
-    dock.on_item_clicked(Box::new(move |id| {
-        let targets = dock_targets.borrow();
-        if id >= WINDOW_ID_BASE {
-            if let Some(handle) = targets.windows.get((id - WINDOW_ID_BASE) as usize) {
-                apps::focus_window(*handle);
-                hide_launcher(&launcher);
+    {
+        let targets = dock_targets.clone();
+        let weak = launcher_weak.clone();
+        dock.on_item_clicked(Box::new(move |id: i32| {
+            let targets = targets.borrow();
+            if id >= WINDOW_ID_BASE {
+                if let Some(handle) = targets.windows.get((id - WINDOW_ID_BASE) as usize) {
+                    apps::focus_window(*handle);
+                    if let Some(ui) = weak.upgrade() {
+                        hide_launcher(&ui);
+                    }
+                }
+            } else if let Some(app) = targets.pinned.get(id as usize) {
+                apps::launch(&app.path.to_string_lossy());
+                if let Some(ui) = weak.upgrade() {
+                    hide_launcher(&ui);
+                }
             }
-        } else if let Some(app) = targets.pinned.get(id as usize) {
-            apps::launch(&app.path.to_string_lossy());
-            hide_launcher(&launcher);
-        }
-    }));
+        }));
+    }
 
     // ------------------------------------------------------------------- hook
     {
-        let weak = launcher.as_weak();
+        let weak = launcher_weak.clone();
         hook::spawn(move || {
             let weak = weak.clone();
             let show = !LAUNCHER_VISIBLE.load(Ordering::SeqCst);
@@ -308,41 +335,49 @@ fn main() {
     let mut apps_loaded: Arc<Vec<AppInfo>> = Arc::new(Vec::new());
     let mut pinned: Vec<AppInfo> = Vec::new();
     let refresh = Timer::default();
-    refresh.start(TimerMode::Repeated, Duration::from_secs(1), move || {
-        // Pick up the Start Menu scan as soon as it finishes.
-        if apps_loaded.is_empty() {
-            if let Ok(scanned) = app_rx.try_recv() {
-                apps_loaded = Arc::new(scanned);
-                pinned = pin_apps(&apps_loaded);
-                launcher_state.borrow_mut().apps = apps_loaded.clone();
-                launcher_state.borrow_mut().search("");
-                launcher_items.set_vec(to_launcher_items(&launcher_state.borrow().results));
+    {
+        let state = launcher_state.clone();
+        let targets = dock_targets.clone();
+        let items = launcher_items.clone();
+        let dock_items = dock_items.clone();
+        refresh.start(TimerMode::Repeated, Duration::from_secs(1), move || {
+            let Some(dock) = dock_weak.upgrade() else { return };
+
+            // Pick up the Start Menu scan as soon as it finishes.
+            if apps_loaded.is_empty() {
+                if let Ok(scanned) = app_rx.try_recv() {
+                    apps_loaded = Arc::new(scanned);
+                    pinned = pin_apps(&apps_loaded);
+                    state.borrow_mut().apps = apps_loaded.clone();
+                    state.borrow_mut().search("");
+                    items.set_vec(to_launcher_items(&state.borrow().results));
+                }
             }
-        }
 
-        let (clock, date) = local_time();
-        dock.set_clock(SharedString::from(clock.as_str()));
-        dock.set_date(SharedString::from(date.as_str()));
+            let (clock, date) = local_time();
+            dock.set_clock(SharedString::from(clock.as_str()));
+            dock.set_date(SharedString::from(date.as_str()));
 
-        system.refresh_cpu_usage();
-        system.refresh_memory();
-        dock.set_cpu(system.global_cpu_usage().round() as i32);
-        let total = system.total_memory();
-        dock.set_ram(if total > 0 {
-            (system.used_memory() as f32 / total as f32 * 100.0).round() as i32
-        } else {
-            0
+            system.refresh_cpu_usage();
+            system.refresh_memory();
+            dock.set_cpu(system.global_cpu_usage().round() as i32);
+            let total = system.total_memory();
+            dock.set_ram(if total > 0 {
+                (system.used_memory() as f32 / total as f32 * 100.0).round() as i32
+            } else {
+                0
+            });
+
+            let windows = apps::running_windows();
+            let foreground = unsafe { GetForegroundWindow().0 as isize };
+            {
+                let mut targets = targets.borrow_mut();
+                targets.pinned = pinned.clone();
+                targets.windows = windows.iter().map(|window| window.handle).collect();
+            }
+            dock_items.set_vec(to_dock_items(&pinned, &windows, foreground));
         });
-
-        let windows = apps::running_windows();
-        let foreground = unsafe { GetForegroundWindow().0 as isize };
-        {
-            let mut targets = dock_targets.borrow_mut();
-            targets.pinned = pinned.clone();
-            targets.windows = windows.iter().map(|window| window.handle).collect();
-        }
-        dock_items.set_vec(to_dock_items(&pinned, &windows, foreground));
-    });
+    }
 
     // ---------------------------------------------------------------- startup
     dock.show().expect("failed to show the dock");

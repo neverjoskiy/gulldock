@@ -2,19 +2,20 @@
 //!
 //! Win + any other key is a normal Windows shortcut: every event of such a
 //! combination is passed through with `CallNextHookEx` and the launcher ignores it.
+//!
+//! Note for windows-rs 0.58: the hook functions live in `Win32::UI::WindowsAndMessaging`,
+//! while `VK_LWIN` / `VK_RWIN` stay in `Win32::UI::Input::KeyboardAndMouse`.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
 
 use windows::Win32::Foundation::{HINSTANCE, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::UI::Input::KeyboardAndMouse::{
-    CallNextHookEx, SetWindowsHookExW, UnhookWindowsHookEx, KBDLLHOOKSTRUCT, LLKHF_INJECTED,
-    VK_LWIN, VK_RWIN, WH_KEYBOARD_LL,
-};
+use windows::Win32::UI::Input::KeyboardAndMouse::{VK_LWIN, VK_RWIN};
 use windows::Win32::UI::WindowsAndMessaging::{
-    DispatchMessageW, GetMessageW, TranslateMessage, HC_ACTION, MSG, WM_KEYDOWN, WM_KEYUP,
-    WM_SYSKEYDOWN, WM_SYSKEYUP,
+    CallNextHookEx, DispatchMessageW, GetMessageW, SetWindowsHookExW, TranslateMessage,
+    UnhookWindowsHookEx, HC_ACTION, KBDLLHOOKSTRUCT, LLKHF_INJECTED, MSG, WH_KEYBOARD_LL,
+    WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP,
 };
 
 /// A physical `Win` key is currently held.
@@ -44,10 +45,11 @@ fn hook_thread() {
             Err(_) => return,
         };
 
-        let hook = match SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard_proc), Some(HINSTANCE(module.0)), 0) {
-            Ok(hook) => hook,
-            Err(_) => return,
-        };
+        let hook =
+            match SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard_proc), HINSTANCE(module.0), 0) {
+                Ok(hook) => hook,
+                Err(_) => return,
+            };
 
         let mut message = MSG::default();
         // GetMessageW returns 0 on WM_QUIT and -1 on error.
@@ -61,11 +63,11 @@ fn hook_thread() {
 }
 
 unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
-    if code == HC_ACTION {
+    if code == HC_ACTION as i32 {
         let info = &*(lparam.0 as *const KBDLLHOOKSTRUCT);
 
         // Only react to real keyboard input, never to software-generated events.
-        if info.flags & LLKHF_INJECTED == 0 {
+        if (info.flags & LLKHF_INJECTED).0 == 0 {
             let is_win = info.vkCode == VK_LWIN.0 as u32 || info.vkCode == VK_RWIN.0 as u32;
 
             match wparam.0 as u32 {

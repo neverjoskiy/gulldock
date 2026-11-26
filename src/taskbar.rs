@@ -10,7 +10,7 @@
 
 use std::sync::Mutex;
 
-use windows::Win32::Foundation::{BOOL, HWND};
+use windows::Win32::Foundation::{BOOL, HWND, PCWSTR};
 use windows::Win32::System::Console::{
     AttachConsole, SetConsoleCtrlHandler, ATTACH_PARENT_PROCESS, CTRL_BREAK_EVENT, CTRL_C_EVENT,
 };
@@ -36,20 +36,24 @@ fn find_taskbars() -> Vec<isize> {
     let mut found: Vec<isize> = Vec::new();
 
     let tray = Wide::new(TRAY_CLASS);
-    let main = unsafe { FindWindowW(Some(tray.pcwstr()), None) };
-    if !main.0.is_null() {
+    // FindWindowW returns Err when no such window exists.
+    if let Ok(main) = unsafe { FindWindowW(tray.pcwstr(), PCWSTR::null()) } {
         found.push(main.0 as isize);
     }
 
     let secondary = Wide::new(SECONDARY_TRAY_CLASS);
-    let mut previous: Option<HWND> = None;
+    let mut previous = HWND(std::ptr::null_mut());
     for _ in 0..MAX_SECONDARY_BARS {
-        let bar = unsafe { FindWindowExW(None, previous, Some(secondary.pcwstr()), None) };
-        if bar.0.is_null() {
-            break;
+        let bar = unsafe {
+            FindWindowExW(HWND(std::ptr::null_mut()), previous, secondary.pcwstr(), PCWSTR::null())
+        };
+        match bar {
+            Ok(bar) => {
+                found.push(bar.0 as isize);
+                previous = bar;
+            }
+            Err(_) => break,
         }
-        found.push(bar.0 as isize);
-        previous = Some(bar);
     }
 
     found
@@ -139,7 +143,7 @@ unsafe extern "system" fn control_handler(event: u32) -> BOOL {
 pub fn install_console_handler() {
     unsafe {
         if AttachConsole(ATTACH_PARENT_PROCESS).is_ok() {
-            let _ = SetConsoleCtrlHandler(Some(control_handler), true.into());
+            let _ = SetConsoleCtrlHandler(Some(control_handler), BOOL::from(true));
         }
     }
 }

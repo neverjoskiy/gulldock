@@ -1,6 +1,6 @@
 //! Null-terminated UTF-16 string helper for Win32 calls.
 
-use windows::core::{PCWSTR, PWSTR};
+use windows::core::PCWSTR;
 
 /// An owned, null-terminated UTF-16 string.
 pub struct Wide(Vec<u16>);
@@ -14,12 +14,6 @@ impl Wide {
     /// The returned pointer stays valid while this `Wide` is alive and unmodified.
     pub fn pcwstr(&self) -> PCWSTR {
         PCWSTR(self.0.as_ptr())
-    }
-
-    /// # Safety
-    /// The returned pointer stays valid while this `Wide` is alive.
-    pub fn pwstr(&mut self) -> PWSTR {
-        PWSTR(self.0.as_mut_ptr())
     }
 }
 

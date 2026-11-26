@@ -226,8 +226,9 @@ export component LauncherWindow inherits Window {
     default-font-family: Palette.ui-font;
     width: 640px;
     height: 440px;
+    forward-focus: search;
 
-    public function focus-search() {
+    init => {
         search.focus();
     }
 
